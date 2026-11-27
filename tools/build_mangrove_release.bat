@@ -18,12 +18,12 @@ rem wrapper cannot capture child output, so flutter's error text stayed
 rem invisible and a failed build looked exactly like a slow one.
 for %%I in ("%~dp0..") do set "ROOT=%%~fI"
 
-set PATH=C:\Flutter\bin;D:\dev\tools;D:\dev\rust\cargo\bin;%PATH%
+set PATH=C:\Flutter\bin;D:\nuget;D:\ffmpeg\bin;D:\rust\cargo\bin;%PATH%
 set HTTP_PROXY=http://127.0.0.1:7890
 set HTTPS_PROXY=http://127.0.0.1:7890
 set NO_PROXY=localhost,127.0.0.1
-set RUSTUP_HOME=D:\dev\rust\rustup
-set CARGO_HOME=D:\dev\rust\cargo
+set RUSTUP_HOME=D:\rust\rustup
+set CARGO_HOME=D:\rust\cargo
 
 if not exist "%ROOT%\builds" mkdir "%ROOT%\builds"
 set "L=%ROOT%\builds\step"

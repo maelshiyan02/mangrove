@@ -4,9 +4,9 @@
 #
 # 环境前提（均为绿色安装，不写系统 PATH）：
 #   C:\Flutter                     Flutter SDK 3.47.5
-#   D:\dev\tools\nuget.exe         flutter_inappwebview_windows 恢复 NuGet 包用
-#   D:\dev\rust                    Rust MSVC 工具链（rhttp 插件 cargokit 编译用）
-#   D:\dev\tools\sqlite3-src       sqlite3 源码种子（跳过 CMake 配置期的慢速下载）
+#   D:\nuget\nuget.exe             flutter_inappwebview_windows 恢复 NuGet 包用
+#   D:\rust                        Rust MSVC 工具链（rhttp 插件 cargokit 编译用）
+#   D:\sqlite3-src                 sqlite3 源码种子（跳过 CMake 配置期的慢速下载）
 #   127.0.0.1:7890                 Clash 代理（GitHub/pub.dev 拉取走它）
 
 $ErrorActionPreference = 'Stop'
@@ -14,9 +14,9 @@ $ErrorActionPreference = 'Stop'
 $env:HTTP_PROXY  = 'http://127.0.0.1:7890'
 $env:HTTPS_PROXY = 'http://127.0.0.1:7890'
 $env:NO_PROXY    = 'localhost,127.0.0.1'
-$env:RUSTUP_HOME = 'D:\dev\rust\rustup'
-$env:CARGO_HOME  = 'D:\dev\rust\cargo'
-$env:Path        = "D:\dev\tools;D:\dev\rust\cargo\bin;$env:Path"
+$env:RUSTUP_HOME = 'D:\rust\rustup'
+$env:CARGO_HOME  = 'D:\rust\cargo'
+$env:Path        = "D:\nuget;D:\ffmpeg\bin;D:\rust\cargo\bin;$env:Path"
 
 $proj = Join-Path $PSScriptRoot 'Mangrove'
 if (-not (Test-Path (Join-Path $proj 'pubspec.yaml'))) {
@@ -29,12 +29,12 @@ Set-Location $proj
 $bd        = Join-Path $proj 'build\windows\x64'
 $cacheFile = Join-Path $bd 'CMakeCache.txt'
 if (-not (Test-Path $cacheFile)) {
-    if (-not (Test-Path 'D:\dev\tools\sqlite3-src\sqlite3.c')) {
-        throw "sqlite3 种子缺失：D:\dev\tools\sqlite3-src（从 D:\dev\tools\sqlite-autoconf-3520000.tar.gz 解压，tar -xzf <tarball> -C <dest> --strip-components=1）"
+    if (-not (Test-Path 'D:\sqlite3-src\sqlite3.c')) {
+        throw "sqlite3 种子缺失：D:\sqlite3-src（从 D:\sqlite3-src\sqlite-autoconf-3520000.tar.gz 解压，tar -xzf <tarball> -C <dest> --strip-components=1）"
     }
     New-Item -ItemType Directory -Force -Path $bd | Out-Null
     $projUnix = ($proj -replace '\\', '/')
-    $content  = "FETCHCONTENT_SOURCE_DIR_SQLITE3:PATH=D:/dev/tools/sqlite3-src`nCMAKE_HOME_DIRECTORY:PATH=$projUnix/windows`n"
+    $content  = "FETCHCONTENT_SOURCE_DIR_SQLITE3:PATH=D:/sqlite3-src`nCMAKE_HOME_DIRECTORY:PATH=$projUnix/windows`n"
     [System.IO.File]::WriteAllText($cacheFile, $content, (New-Object System.Text.ASCIIEncoding))
     Write-Host "已注入 sqlite3 本地种子到 CMakeCache" -ForegroundColor Green
 }
