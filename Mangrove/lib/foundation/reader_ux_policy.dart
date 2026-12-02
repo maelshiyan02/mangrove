@@ -74,6 +74,25 @@ double readerHoldDelta({
       (tick.inMicroseconds / Duration.microsecondsPerSecond);
 }
 
+/// gallery 离散翻页的长按节拍：返回从按下起经过 [held] 后，ticker 应当已经
+/// 迈出的页数（连续模式有像素插值，不走这里）。
+///
+/// 🔴 P74 根因：旧实现里 `last == null` 的首个 16ms tick 就翻一页，而 KeyUp
+/// 的单击补一次又翻一页 ⇒ 一次空格翻两页。连续模式因 180ms 内
+/// [readerHoldDelta] 返回 0 而无此问题，所以只有 gallery 中招。
+/// 这里把「单击窗口内一步都不能迈」做成纯函数，headless 可以直接喂真值表；
+/// 首步落在触发延迟处，之后每 [pageInterval] 一步。
+int readerHoldGallerySteps({
+  required Duration held,
+  Duration triggerDelay = kReaderHoldTriggerDelay,
+  Duration pageInterval = kReaderHoldPageInterval,
+}) {
+  if (held < triggerDelay) return 0;
+  if (pageInterval <= Duration.zero) return 1;
+  final elapsed = held - triggerDelay;
+  return 1 + elapsed.inMicroseconds ~/ pageInterval.inMicroseconds;
+}
+
 /// 键盘焦点自愈守卫（纯函数，零 Flutter 依赖，可被 headless 直接喂真值表）。
 ///
 /// P64 实测的故障面：阅读器的 `KeyboardListener` 只有 [hasFocus] 为真才收键。

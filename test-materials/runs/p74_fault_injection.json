@@ -1,0 +1,53 @@
+{
+  "baseline_checks": 102,
+  "baseline_green": true,
+  "cases": [
+    {
+      "case": "policy_steps_on_first_tick",
+      "verdict": "PASS",
+      "why": "恢复 P64 旧行为：首个 16ms tick 就翻页，与 KeyUp 补步叠加成两页",
+      "file": "Mangrove/lib/foundation/reader_ux_policy.dart",
+      "expect_red": [
+        "reader.gallery_hold_cadence",
+        "reader.gallery_tap_no_ticker_step",
+        "reader.gallery_tap_single_page"
+      ],
+      "actual_red": [
+        "reader.gallery_hold_cadence",
+        "reader.gallery_tap_no_ticker_step",
+        "reader.gallery_tap_single_page"
+      ],
+      "restored": true,
+      "sha256": "a123c8002fd1346ca574ad8d79e57bff24bcfb7962573f4be828a7d50783cfe9"
+    },
+    {
+      "case": "reader_stops_using_gallery_steps",
+      "verdict": "PASS",
+      "why": "画廊分支不再走纯函数节拍，修改可被绕过",
+      "file": "Mangrove/lib/pages/reader/reader.dart",
+      "expect_red": [
+        "reader.gallery_hold_wiring"
+      ],
+      "actual_red": [
+        "reader.gallery_hold_wiring"
+      ],
+      "restored": true,
+      "sha256": "c8c632fabc81c6392a094e0269e7e735e6f5960c9b56584a89a015f8c070b05f"
+    },
+    {
+      "case": "keyup_tap_window_widened",
+      "verdict": "PASS",
+      "why": "松开时也补一步，长按会多翻一页",
+      "file": "Mangrove/lib/pages/reader/reader.dart",
+      "expect_red": [
+        "reader.gallery_keyup_tap_guard"
+      ],
+      "actual_red": [
+        "reader.gallery_keyup_tap_guard"
+      ],
+      "restored": true,
+      "sha256": "c8c632fabc81c6392a094e0269e7e735e6f5960c9b56584a89a015f8c070b05f"
+    }
+  ],
+  "overall": "PASS"
+}

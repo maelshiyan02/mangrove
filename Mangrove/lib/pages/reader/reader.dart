@@ -356,14 +356,15 @@ class _ReaderState extends State<Reader>
   Timer? _holdTicker;
   DateTime? _holdStartedAt;
   ReaderKeyAction? _holdAction;
-  DateTime? _holdLastPageStepAt;
+  /// gallery 离散翻页已迈出的步数；连续模式不用（走像素插值）。
+  int _holdGalleryStepsIssued = 0;
 
   void _beginHold(ReaderKeyAction action) {
     // 系统按键重复会连续投 KeyDown/KeyRepeat，不能重置起算点，否则永远长按不起来。
     if (_holdStartedAt != null) return;
     _holdStartedAt = DateTime.now();
     _holdAction = action;
-    _holdLastPageStepAt = null;
+    _holdGalleryStepsIssued = 0;
     _holdTicker = Timer.periodic(kReaderHoldTick, (_) => _tickHold());
   }
 
@@ -396,10 +397,12 @@ class _ReaderState extends State<Reader>
     }
     if (!controller.supportsPixelScrolling) {
       // gallery 页码离散，没有可插值的像素偏移：退化为按固定节奏翻页。
-      final last = _holdLastPageStepAt;
-      if (last == null ||
-          DateTime.now().difference(last) >= kReaderHoldPageInterval) {
-        _holdLastPageStepAt = DateTime.now();
+      // P74：首步必须等到单击窗口结束，否则 16ms 的首个 tick 就翻一页，
+      // KeyUp 的单击补步再翻一页 ⇒ 一次空格两页。节拍改由纯函数给出。
+      final dueSteps = readerHoldGallerySteps(held: held);
+      if (dueSteps > _holdGalleryStepsIssued) {
+        // ticker 若被事件循环延迟，只补一步、不一次爆翻多页；余下记账跳过。
+        _holdGalleryStepsIssued = dueSteps;
         controller.handleReaderAction(action);
       }
       return;
@@ -422,7 +425,7 @@ class _ReaderState extends State<Reader>
     _holdTicker = null;
     _holdStartedAt = null;
     _holdAction = null;
-    _holdLastPageStepAt = null;
+    _holdGalleryStepsIssued = 0;
     if (!turnIfTap || started == null || action == null) return;
     if (DateTime.now().difference(started) < kReaderHoldTriggerDelay) {
       _imageViewController?.handleReaderAction(action);

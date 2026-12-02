@@ -990,6 +990,125 @@ void runP64Checks(_CheckSink check, {required Directory packageRoot}) {
   );
 }
 
+// ==== P74：画廊模式一次空格只翻一页 ====
+//
+// P64 把空格改成「KeyDown 起算 / ticker 推进 / KeyUp 判单击」。连续模式在
+// 180ms 单击窗口内 readerHoldDelta 返回 0，所以一次空格只走 KeyUp 那一步；
+// gallery 走的是离散页码分支，旧实现「last == null 的首个 16ms tick 就翻页」，
+// 于是 ticker 一步 + KeyUp 一步 = 两页。这里把节拍抽成纯函数，直接喂真值表；
+// 并钉住 reader.dart 真的接了它。
+
+/// 故意写坏的旧节拍：首个 16ms tick 就迈步，之后按 [pageInterval] 走。
+int _badGallerySteps(Duration held) {
+  if (held < const Duration(milliseconds: 16)) return 0;
+  return 1 + held.inMicroseconds ~/ kReaderHoldPageInterval.inMicroseconds;
+}
+
+/// 模拟一次按住期间 ticker 真正迈出的页数（与 reader.dart 的记账口径一致：
+/// 到点只补一步，余下步数记账跳过，避免事件循环卡顿时爆翻）。
+int _galleryTickerTurns(
+  Duration held,
+  int Function(Duration held) steps,
+) {
+  const tick = Duration(milliseconds: 16);
+  var issued = 0;
+  var turns = 0;
+  for (var t = Duration.zero; t <= held; t += tick) {
+    final due = steps(t);
+    if (due > issued) {
+      issued = due;
+      turns++;
+    }
+  }
+  return turns;
+}
+
+bool _sameInts(List<int> a, List<int> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}
+
+void runP74Checks(_CheckSink check, {required Directory packageRoot}) {
+  final taps = <Duration>[
+    const Duration(milliseconds: 16),
+    const Duration(milliseconds: 32),
+    const Duration(milliseconds: 100),
+    kReaderHoldTriggerDelay - const Duration(milliseconds: 1),
+  ];
+
+  // ── 1. 单击窗口内 ticker 一步都不能迈 ─────────────────────────
+  final tapSteps = taps.map((d) => readerHoldGallerySteps(held: d)).toList();
+  _pair(
+    check,
+    'reader.gallery_tap_no_ticker_step',
+    tapSteps.every((n) => n == 0),
+    // 反向口：坏实现在单击窗口内也"全为 0"才会误通过；实测它必为非 0。
+    taps.every((d) => _badGallerySteps(d) == 0),
+    '16/32/100/179ms 的 gallery ticker 步数全为 0；旧实现首个 16ms 就翻一页',
+  );
+
+  // ── 2. 一次点按总页数 = ticker(0) + KeyUp(1) = 1 ────────────────
+  const tapHeld = Duration(milliseconds: 100);
+  final goodTotal =
+      _galleryTickerTurns(tapHeld, (d) => readerHoldGallerySteps(held: d)) +
+      (tapHeld < kReaderHoldTriggerDelay ? 1 : 0);
+  final badTotal =
+      _galleryTickerTurns(tapHeld, _badGallerySteps) +
+      (tapHeld < kReaderHoldTriggerDelay ? 1 : 0);
+  _pair(
+    check,
+    'reader.gallery_tap_single_page',
+    goodTotal == 1,
+    badTotal == 1,
+    '100ms 点按：ticker 0 步 + KeyUp 补 1 步 = 1 页；旧实现是 1+1=2 页',
+  );
+
+  // ── 3. 长按节拍：阈值处起第一步，之后每 240ms 一步 ──────────────
+  final marks = <Duration>[
+    const Duration(milliseconds: 179),
+    const Duration(milliseconds: 180),
+    const Duration(milliseconds: 419),
+    const Duration(milliseconds: 420),
+    const Duration(milliseconds: 659),
+    const Duration(milliseconds: 660),
+  ];
+  const expected = <int>[0, 1, 1, 2, 2, 3];
+  final actual = marks.map((d) => readerHoldGallerySteps(held: d)).toList();
+  final bad = marks.map(_badGallerySteps).toList();
+  _pair(
+    check,
+    'reader.gallery_hold_cadence',
+    _sameInts(actual, expected),
+    _sameInts(bad, expected),
+    '179/180/419/420/659/660ms → 0/1/1/2/2/3 步（首步在触发延迟处）',
+  );
+
+  // ── 4. 源码接线：reader.dart 真用了新节拍，旧的 last==null 已删净 ──
+  final readerSrc = _stripComments(
+    _read(packageRoot, 'lib/pages/reader/reader.dart'),
+  );
+  bool wired(String needle) => readerSrc.length > 500 && readerSrc.contains(needle);
+  _pair(
+    check,
+    'reader.gallery_hold_wiring',
+    wired('readerHoldGallerySteps(held: held)') &&
+        wired('int _holdGalleryStepsIssued') &&
+        !wired('_holdLastPageStepAt'),
+    !wired('readerHoldGallerySteps(held: held)'),
+    '画廊离散分支必须走纯函数节拍；旧的 _holdLastPageStepAt 首个 tick 即翻页写法已删净',
+  );
+  _pair(
+    check,
+    'reader.gallery_keyup_tap_guard',
+    wired('DateTime.now().difference(started) < kReaderHoldTriggerDelay'),
+    !wired('DateTime.now().difference(started) < kReaderHoldTriggerDelay'),
+    'KeyUp 补步必须限定在单击窗口内；长按已由 ticker 迈步，松手不能再补',
+  );
+}
+
 // ==== P65：章号胶囊实时刷新 + 评论时间排序 ====
 //
 // 章号 bug 的现场：点下一话后左下角已是「第163话」，右上角仍停在

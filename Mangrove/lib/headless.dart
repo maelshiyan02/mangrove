@@ -3174,6 +3174,8 @@ Future<void> runReaderUxCheck(List<String> args, int commandIndex) async {
     runP70Checks(check, packageRoot: packageRoot);
     // P71：存量重复章节矩阵自愈（P70 验收后 138 格导致章节冲突/卡顿）。
     runP71Checks(check, packageRoot: packageRoot);
+    // P74: 画廊模式一次空格只翻一页（ticker 首步不得落在单击窗口内）。
+    runP74Checks(check, packageRoot: packageRoot);
     // 空断言集必须判 FAIL（A02 §7 第 1 条）。
     passed = checks.isNotEmpty && checks.every((c) => c['passed'] == true);
     await finish(
